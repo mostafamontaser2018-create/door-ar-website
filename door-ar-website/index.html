@@ -1,141 +1,57 @@
-<!doctype html>
-<html lang="ar" dir="rtl">
+<!DOCTYPE html>
+<html>
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#10131b">
-  <title>الباب السري | تجربة الواقع المعزز</title>
-
-  <!-- A-Frame + MindAR Image Tracking -->
-  <script src="https://aframe.io/releases/1.6.0/aframe.min.js"></script>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>AR Project</title>
+  <script src="https://aframe.io/releases/1.5.0/aframe.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/mind-ar@1.2.5/dist/mindar-image-aframe.prod.js"></script>
-
   <style>
-    * { box-sizing: border-box; }
-    html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: #10131b; color: #fff; font-family: system-ui, sans-serif; }
-    #intro {
-      position: fixed; z-index: 5; inset: 0; display: flex; flex-direction: column;
-      align-items: center; justify-content: center; gap: 14px; padding: 28px;
-      text-align: center; background: linear-gradient(145deg, #10131b, #242b3a);
+    body { margin: 0; overflow: hidden; }
+    #startBtn {
+      position: fixed; top: 50%; left: 50%;
+      transform: translate(-50%, -50%);
+      z-index: 9999; padding: 18px 32px;
+      font-size: 20px; border: none; border-radius: 12px;
+      background: #1e88e5; color: white;
     }
-    #intro h1 { margin: 0; font-size: clamp(25px, 6vw, 38px); }
-    #intro p { max-width: 520px; line-height: 1.8; color: #d2d8e4; margin: 0; }
-    #start {
-      border: 0; border-radius: 12px; padding: 14px 28px; color: #10131b;
-      background: #fff; font-size: 17px; font-weight: 700; cursor: pointer;
-    }
-    #hint {
-      position: fixed; z-index: 4; top: 18px; left: 50%; transform: translateX(-50%);
-      width: max-content; max-width: calc(100% - 32px); padding: 10px 15px;
-      border-radius: 999px; background: #10131bcc; color: white; font-size: 14px;
-      text-align: center; pointer-events: none;
-    }
-    #error { color: #ffb7b7; min-height: 1.5em; }
-    a-scene { position: fixed !important; inset: 0; }
-    .a-enter-vr, .a-orientation-modal { display: none !important; }
   </style>
 </head>
 <body>
-  <section id="intro">
-    <h1>تجربة الباب السري بتقنية AR</h1>
-    <p>اضغط بدء التجربة، واسمح باستخدام الكاميرا، ثم وجّهها نحو صورة الباب المرجعية. سيظهر الفيديو فوق الصورة عند التعرف عليها.</p>
-    <button id="start">بدء التجربة وفتح الكاميرا</button>
-    <div id="error" role="status"></div>
-  </section>
+  <button id="startBtn">Start AR</button>
 
-  <div id="hint" hidden>وجّه الكاميرا نحو صورة الباب</div>
-
-  <a-scene
-    mindar-image="imageTargetSrc: ./assets/targets.mind; autoStart: false; uiLoading: no; uiScanning: no; uiError: no;"
+  <a-scene id="scene"
+    mindar-image="imageTargetSrc: ./targets.mind; autoStart: false; uiScanning: yes; uiLoading: yes;"
     color-space="sRGB"
     renderer="colorManagement: true, physicallyCorrectLights"
     vr-mode-ui="enabled: false"
     device-orientation-permission-ui="enabled: false">
 
     <a-assets>
-      <video id="arVideo"
-        src="./assets/door-video.mp4"
-        preload="auto"
-        muted
-        playsinline
-        webkit-playsinline
-        crossorigin="anonymous"></video>
+      <video id="vid" src="./model.mp4" preload="auto" loop muted playsinline webkit-playsinline></video>
     </a-assets>
 
     <a-camera position="0 0 0" look-controls="enabled: false"></a-camera>
 
-    <!-- targetIndex 0 لأن ملف targets.mind المرفوع يحتوي على هدف واحد -->
-    <a-entity id="doorTarget" mindar-image-target="targetIndex: 0">
-      <!--
-        الصورة المرجعية طولية، أما الفيديو أفقي 16:9.
-        لذلك يظهر الفيديو بعرض الهدف وبارتفاع 0.5625، دون تشويه.
-        يمكن تعديل width / height / position بعد أول تجربة.
-      -->
-      <a-video
-        id="videoPlane"
-        src="#arVideo"
-        width="1"
-        height="0.5625"
-        position="0 0 0.02"
-        rotation="0 0 0">
-      </a-video>
+    <a-entity id="target" mindar-image-target="targetIndex: 0">
+      <a-plane src="#vid" position="0 0 0.1" width="1" height="1" rotation="0 0 0"></a-plane>
     </a-entity>
   </a-scene>
 
   <script>
-    const startButton = document.getElementById('start');
-    const intro = document.getElementById('intro');
-    const errorBox = document.getElementById('error');
-    const hint = document.getElementById('hint');
-    const sceneEl = document.querySelector('a-scene');
-    const video = document.getElementById('arVideo');
-    const target = document.getElementById('doorTarget');
+    const btn = document.getElementById('startBtn');
+    const scene = document.getElementById('scene');
+    const vid = document.getElementById('vid');
+    const target = document.getElementById('target');
 
-    let arStarted = false;
-
-    startButton.addEventListener('click', async () => {
-      errorBox.textContent = '';
-      startButton.disabled = true;
-      startButton.textContent = 'جارٍ تشغيل الكاميرا...';
-
-      try {
-        // محاولة تحميل الفيديو مسبقاً؛ الفيديو صامت للسماح بالتشغيل التلقائي.
-        await video.load();
-        const arSystem = sceneEl.systems['mindar-image-system'];
-        await arSystem.start();
-        arStarted = true;
-        intro.style.display = 'none';
-        hint.hidden = false;
-      } catch (err) {
-        console.error(err);
-        errorBox.textContent = 'تعذر تشغيل الكاميرا. تأكد من السماح بإذن الكاميرا وفتح الموقع عبر HTTPS.';
-        startButton.disabled = false;
-        startButton.textContent = 'إعادة المحاولة';
-      }
+    btn.addEventListener('click', () => {
+      btn.style.display = 'none';
+      const sys = scene.systems['mindar-image-system'];
+      sys.start();
     });
 
-    target.addEventListener('targetFound', async () => {
-      hint.textContent = 'تم التعرف على الصورة';
-      try {
-        await video.play();
-      } catch (err) {
-        console.warn('Video playback was blocked:', err);
-        hint.textContent = 'تم التعرف على الصورة؛ اضغط على الشاشة لتشغيل الفيديو إذا لم يبدأ تلقائياً.';
-      }
-    });
-
-    target.addEventListener('targetLost', () => {
-      video.pause();
-      hint.textContent = 'وجّه الكاميرا نحو صورة الباب';
-    });
-
-    // إيقاف الفيديو عند مغادرة الصفحة.
-    window.addEventListener('pagehide', () => {
-      video.pause();
-      if (arStarted) {
-        try { sceneEl.systems['mindar-image-system'].stop(); } catch (_) {}
-      }
-    });
+    target.addEventListener('targetFound', () => { vid.play(); });
+    target.addEventListener('targetLost', () => { vid.pause(); });
   </script>
 </body>
 </html>
